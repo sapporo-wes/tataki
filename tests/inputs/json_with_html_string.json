@@ -1,0 +1,4 @@
+{
+  "note": "This JSON has full HTML markup in a string value but no doctype. It should not be detected as HTML.",
+  "html": "<html><body><h1>Test Title</h1><p>This is a simple HTML snippet for testing.</p></body></html>"
+}

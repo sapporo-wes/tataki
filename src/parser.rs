@@ -411,6 +411,14 @@ mod tests {
             &not_html_with_tag,
             "Not an HTML file: no .html/.htm extension and content lacks both <!DOCTYPE html> and <html> tag",
         );
+
+        // Full HTML markup inside a JSON string value, but no doctype and no .html extension -> rejected
+        let json_with_html_string = PathBuf::from("./tests/inputs/json_with_html_string.json");
+        invoke_wrapper_determine_fail(
+            "html",
+            &json_with_html_string,
+            "Not an HTML file: no .html/.htm extension and content lacks both <!DOCTYPE html> and <html> tag",
+        );
     }
 
     #[test]
@@ -419,6 +427,14 @@ mod tests {
         invoke_wrapper_determine_pass(
             "json",
             &json_input_path,
+            "JSON",
+            "http://edamontology.org/format_3464",
+        );
+
+        let json_with_html_string = PathBuf::from("./tests/inputs/json_with_html_string.json");
+        invoke_wrapper_determine_pass(
+            "json",
+            &json_with_html_string,
             "JSON",
             "http://edamontology.org/format_3464",
         );
