@@ -16,8 +16,8 @@ import io
 import os
 import re
 
-# Both ends are stripped because Cargo.toml carries no `description`, so
-# clap renders an empty `about` and the help opens with a blank line.
+# Both ends are stripped so the transcript sits flush against the fence
+# lines whatever blank lines clap puts around it.
 help_text = io.open(os.environ["HELP_FILE"], encoding="utf-8").read().strip("\n")
 
 path = "README.md"

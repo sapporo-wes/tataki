@@ -40,6 +40,7 @@ new test cases involving new features:
 15. --bffo -f yaml
 16. read compressed file with --bffo
 17. --bffo with a CWL document
+18. --help
 */
 
 // Reads the header row as well as the records, because the ontology the run reports
@@ -451,4 +452,16 @@ fn outputs_bffo_terms_declared_in_a_cwl_document() {
 
     assert_eq!(headers, expected_headers);
     assert_eq!(records, expected_records);
+}
+
+#[test]
+// 18. --help
+// Check that the help opens with the package description instead of a blank line.
+fn help_opens_with_the_package_description() {
+    let out = tataki(&[], &["--help"]);
+
+    let first_line = out.stdout.lines().next().unwrap_or_default();
+
+    assert!(!first_line.is_empty(), "The help opens with a blank line.");
+    assert_eq!(first_line, env!("CARGO_PKG_DESCRIPTION"));
 }

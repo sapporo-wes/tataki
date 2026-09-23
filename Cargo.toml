@@ -2,6 +2,7 @@
 name = "tataki"
 authors = ["Tazro Ohta (tazro.ohta@chiba-u.jp)"]
 version = "0.7.1-alpha1"
+description = "Command-line tool for detecting bioinformatics file formats."
 edition = "2021"
 repository = "https://github.com/sapporo-wes/tataki"
 license = "Apache-2.0"

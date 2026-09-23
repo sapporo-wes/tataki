@@ -97,6 +97,8 @@ For more details:
 <!-- BEGIN help -->
 ```shell
 $ tataki --help
+Command-line tool for detecting bioinformatics file formats.
+
 Usage: tataki [OPTIONS] [FILE|URL|'-']...
 
 Arguments:
