@@ -106,7 +106,6 @@ Arguments:
 
 Options:
   -o, --output <FILE>              Path to the output file [default: stdout]
-  -f <OUTPUT_FORMAT>               [default: csv] [possible values: yaml, tsv, csv, json]
   -C, --cache-dir <DIR>            Specify the directory in which to create a temporary directory. If this option is not provided, a temporary directory will be created in the default system temporary directory (/tmp)
   -c, --conf <FILE>                Specify the tataki configuration file. If this option is not provided, the default configuration will be used. The option `--dry-run` shows the default configuration file
   -t, --tidy                       Attempt to read the whole lines from the input files
@@ -118,6 +117,12 @@ Options:
   -q, --quiet                      Suppress all log messages
   -h, --help                       Print help
   -V, --version                    Print version
+
+Output Format:
+  -f <OUTPUT_FORMAT>  Output format [default: csv] [possible values: yaml, tsv, csv, json]
+      --yaml          Same as `-f yaml`
+      --json          Same as `-f json`
+      --tsv           Same as `-f tsv`
 
 Version: v0.7.1-alpha1
 ```

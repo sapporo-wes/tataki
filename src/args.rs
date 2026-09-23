@@ -35,16 +35,22 @@ pub struct Args {
     #[clap(short, long, value_name = "FILE")]
     pub output: Option<PathBuf>,
 
-    #[clap(short = 'f', value_enum, default_value = "csv",conflicts_with_all = ["yaml", "json", "tsv"])]
+    // clap cannot nest one option under another in the help, and an alias of -f would
+    // still take a value, so the shorthands share a heading with -f instead.
+    /// Output format
+    #[clap(short = 'f', value_enum, default_value = "csv", conflicts_with_all = ["yaml", "json", "tsv"], help_heading = "Output Format")]
     output_format: OutputFormat,
 
-    #[clap(long, hide = true, conflicts_with_all = ["output_format", "json", "tsv"])]
+    /// Same as `-f yaml`
+    #[clap(long, conflicts_with_all = ["output_format", "json", "tsv"], help_heading = "Output Format")]
     yaml: bool,
 
-    #[clap(long, hide = true, conflicts_with_all = ["output_format", "yaml", "tsv"])]
+    /// Same as `-f json`
+    #[clap(long, conflicts_with_all = ["output_format", "yaml", "tsv"], help_heading = "Output Format")]
     json: bool,
 
-    #[clap(long, hide = true, conflicts_with_all = ["output_format", "yaml", "json"])]
+    /// Same as `-f tsv`
+    #[clap(long, conflicts_with_all = ["output_format", "yaml", "json"], help_heading = "Output Format")]
     tsv: bool,
 
     /// Specify the directory in which to create a temporary directory. If this option is not provided, a temporary directory will be created in the default system temporary directory (/tmp).

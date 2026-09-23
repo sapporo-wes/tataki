@@ -42,6 +42,7 @@ new test cases involving new features:
 17. --bffo with a CWL document
 18. --help
 19. common file formats
+20. --help lists the output format shorthands
 */
 
 // Reads the header row as well as the records, because the ontology the run reports
@@ -493,4 +494,17 @@ fn detects_each_common_format_with_the_default_conf() {
 
     assert_eq!(headers, expected_headers);
     assert_eq!(records, expected_records);
+}
+
+#[test]
+// 20. --help lists the output format shorthands
+fn help_lists_the_output_format_shorthands() {
+    let out = tataki(&[], &["--help"]);
+
+    for flag in ["--yaml", "--json", "--tsv"] {
+        assert!(
+            out.stdout.contains(flag),
+            "{flag} is missing from the help."
+        );
+    }
 }
