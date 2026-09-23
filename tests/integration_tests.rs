@@ -41,6 +41,7 @@ new test cases involving new features:
 16. read compressed file with --bffo
 17. --bffo with a CWL document
 18. --help
+19. common file formats
 */
 
 // Reads the header row as well as the records, because the ontology the run reports
@@ -464,4 +465,32 @@ fn help_opens_with_the_package_description() {
 
     assert!(!first_line.is_empty(), "The help opens with a blank line.");
     assert_eq!(first_line, env!("CARGO_PKG_DESCRIPTION"));
+}
+
+#[test]
+// 19. common file formats
+// Check that each common format survives the formats ordered before it in the default
+// conf and is reported as itself.
+fn detects_each_common_format_with_the_default_conf() {
+    check_and_create_cache_dir().expect("Failed to create the cache directory");
+
+    let out = tataki(
+        &[
+            "./inputs/toy.png",
+            "./inputs/toy.pdf",
+            "./inputs/toy.svg",
+            "./inputs/toy.html",
+            "./inputs/toy.json",
+            "./inputs/toy.tsv",
+            "./inputs/toy.csv",
+        ],
+        &[],
+    );
+
+    let (headers, records) = read_csv(&out.stdout);
+    let (expected_headers, expected_records) =
+        read_expected_csv("tests/outputs/expected_output_common_formats.csv");
+
+    assert_eq!(headers, expected_headers);
+    assert_eq!(records, expected_records);
 }

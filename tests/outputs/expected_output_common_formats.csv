@@ -1,0 +1,8 @@
+File Path,Edam ID,Label,Decompressed ID,Decompressed Label
+./inputs/toy.png,http://edamontology.org/format_3603,PNG,,
+./inputs/toy.pdf,http://edamontology.org/format_3508,PDF,,
+./inputs/toy.svg,http://edamontology.org/format_3604,SVG,,
+./inputs/toy.html,http://edamontology.org/format_2331,HTML,,
+./inputs/toy.json,http://edamontology.org/format_3464,JSON,,
+./inputs/toy.tsv,http://edamontology.org/format_3475,TSV,,
+./inputs/toy.csv,http://edamontology.org/format_3752,CSV,,
