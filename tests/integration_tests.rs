@@ -46,6 +46,7 @@ new test cases involving new features:
 21. read bz2 and BGZF files
 22. --no-decompress
 23. read STDIN
+24. --num-records <LINES> for csv/tsv
 */
 
 // Reads the header row as well as the records, because the ontology the run reports
@@ -631,4 +632,45 @@ fn reports_plain_and_compressed_inputs_from_stdin() {
         let (_, records) = read_csv(&out.stdout);
         assert_eq!(records, expected_rows(&[expected]), "input: {input}");
     }
+}
+
+#[test]
+// 24. --num-records <LINES> for csv/tsv
+// The second line of each input has one column more than the first. csv/tsv count lines
+// rather than records, and must stop after exactly as many lines as --num-records says.
+fn reads_exactly_num_records_lines_of_csv_and_tsv() {
+    check_and_create_cache_dir().expect("Failed to create the cache directory");
+    let inputs = [
+        "./inputs/toy_inconsistent_columns.csv",
+        "./inputs/toy_inconsistent_columns.tsv",
+    ];
+
+    let first_line_only = tataki(&inputs, &["--num-records", "1"]);
+    let both_lines = tataki(&inputs, &["--num-records", "2"]);
+
+    let (_, first_line_records) = read_csv(&first_line_only.stdout);
+    let (_, both_lines_records) = read_csv(&both_lines.stdout);
+    assert_eq!(
+        first_line_records,
+        expected_rows(&[
+            [
+                inputs[0],
+                "http://edamontology.org/format_3752",
+                "CSV",
+                "",
+                ""
+            ],
+            [
+                inputs[1],
+                "http://edamontology.org/format_3475",
+                "TSV",
+                "",
+                ""
+            ],
+        ])
+    );
+    assert_eq!(
+        both_lines_records,
+        expected_rows(&[[inputs[0], "", "", "", ""], [inputs[1], "", "", "", ""]])
+    );
 }
