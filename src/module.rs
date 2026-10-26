@@ -333,7 +333,13 @@ pub fn run(config: Config, args: Args) -> Result<()> {
             Source::Memory(_) => unreachable!(),
         };
 
-        let mut module_result = run_modules(target_source, &config, &temp_dir, &invoke_options)?;
+        let mut module_result = run_modules(
+            target_source,
+            &config,
+            cwl_module_exists,
+            &temp_dir,
+            &invoke_options,
+        )?;
 
         let compressed_format_result = ModuleResult::from(&compressed_format);
         match compressed_format {
@@ -377,11 +383,11 @@ pub fn run(config: Config, args: Args) -> Result<()> {
 fn run_modules(
     target_source: Source,
     config: &Config,
+    cwl_module_exists: bool,
     temp_dir: &TempDir,
     invoke_options: &InvokeOptions,
 ) -> Result<ModuleResult> {
-    // Create an input file for CWL modules if there is any CWL module in the config file
-    let cwl_input_file_path: Option<NamedTempFile> = if cwl_module_exists(config)? {
+    let cwl_input_file_path: Option<NamedTempFile> = if cwl_module_exists {
         let &target_file_path = &target_source.as_path().unwrap();
         Some(crate::ext_tools::make_cwl_input_file(
             target_file_path.to_path_buf(),
@@ -392,7 +398,7 @@ fn run_modules(
     };
 
     // create a dummy Docker executable just for cwl-inspecter to work properly in Docker container only if there are one or more CWL module in the config file
-    let dummy_docker_path = if cwl_module_exists(config)? {
+    let dummy_docker_path = if cwl_module_exists {
         Some(create_dummy_docker_executable(temp_dir)?)
     } else {
         None
