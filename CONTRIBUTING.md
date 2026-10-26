@@ -46,7 +46,7 @@ impl Parser for Template {
          */
 
         // Read the input line by line and check if it matches the expected format.
-        for (count, line) in reader.lines().enumerate() {
+        for (line, records_read) in reader.lines().zip(1..) {
             let _line = line?;
 
             // Do something with the line here
@@ -56,8 +56,7 @@ impl Parser for Template {
                 return Err(anyhow::anyhow!("The input is missing the required column."));
             }
 
-            // If the tidy option is not set, the number of lines to read is limited to num_records. +2 is used as a buffer.
-            if !options.tidy && count + 2 > options.num_records {
+            if options.read_limit_reached(records_read) {
                 break;
             }
         }
@@ -73,7 +72,7 @@ impl Parser for Template {
 #### Arguments
 
 - `input_path`: The path to the input file.
-- `options`: The options passed to the parser. `options.tidy` and `options.num_records` are used to control the number of lines to read from the input. `options.no_decompress` is irrelevant for this method.
+- `options`: The options passed to the parser. `options.tidy` and `options.num_records` control how many records to read from the input; call `options.read_limit_reached(records_read)` after each record and stop once it returns `true`. `options.no_decompress` is irrelevant for this method.
 
 ```rs
 pub struct InvokeOptions {

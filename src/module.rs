@@ -254,6 +254,13 @@ pub struct InvokeOptions {
     pub num_records: usize,
 }
 
+impl InvokeOptions {
+    /// Whether a parser that has already read `read_so_far` records should stop reading.
+    pub const fn read_limit_reached(&self, read_so_far: usize) -> bool {
+        !self.tidy && read_so_far >= self.num_records
+    }
+}
+
 impl From<&Args> for InvokeOptions {
     fn from(args: &Args) -> Self {
         Self {
@@ -513,4 +520,33 @@ fn check_run_condition_cwl_module(
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn options(tidy: bool, num_records: usize) -> InvokeOptions {
+        InvokeOptions {
+            tidy,
+            no_decompress: false,
+            num_records,
+        }
+    }
+
+    #[test]
+    fn read_limit_is_reached_once_num_records_have_been_read() {
+        let options = options(false, 3);
+
+        assert!(!options.read_limit_reached(2));
+        assert!(options.read_limit_reached(3));
+    }
+
+    #[test]
+    fn read_limit_is_never_reached_when_tidy() {
+        let options = options(true, 3);
+
+        assert!(!options.read_limit_reached(3));
+        assert!(!options.read_limit_reached(usize::MAX));
+    }
 }

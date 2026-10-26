@@ -13,12 +13,11 @@ impl Parser for Sam {
     ) -> anyhow::Result<ModuleResult> {
         let mut reader = noodles::sam::reader::Builder::default().build_from_path(input_path)?;
         let header = reader.read_header()?;
-        for (count, result) in reader.records(&header).enumerate() {
+        for (result, records_read) in reader.records(&header).zip(1..) {
             #[allow(unused_variables)]
             let record = result?;
 
-            // If the tidy option is not set, the number of lines to read is limited to num_records.
-            if !options.tidy && count + 2 > options.num_records {
+            if options.read_limit_reached(records_read) {
                 break;
             }
         }

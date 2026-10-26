@@ -17,12 +17,11 @@ impl Parser for Gtf {
             .map(BufReader::new)
             .map(noodles::gtf::Reader::new)?;
 
-        for (count, result) in reader.records().enumerate() {
+        for (result, records_read) in reader.records().zip(1..) {
             #[allow(unused_variables)]
             let record = result?;
 
-            // If the tidy option is not set, the number of lines to read is limited to num_records.
-            if !options.tidy && count + 2 > options.num_records {
+            if options.read_limit_reached(records_read) {
                 break;
             }
         }

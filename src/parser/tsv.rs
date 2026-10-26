@@ -19,8 +19,8 @@ impl Parser for Tsv {
         let mut column_count: Option<usize> = None;
         let mut row_count = 0usize;
 
-        for (i, line) in reader.lines().enumerate() {
-            if !options.tidy && i >= options.num_records {
+        for (line, lines_read) in reader.lines().zip(0..) {
+            if options.read_limit_reached(lines_read) {
                 break;
             }
             let line = line?;
