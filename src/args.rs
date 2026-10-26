@@ -57,8 +57,6 @@ pub struct Args {
     #[clap(short = 'C', long, value_name = "DIR")]
     pub cache_dir: Option<PathBuf>,
 
-    // #[clap(long, hide = true)]
-    // pub full_fetch: bool,
     /// Specify the tataki configuration file. If this option is not provided, the default configuration will be used.
     /// The option `--dry-run` shows the default configuration file.
     #[clap(short, long, value_name = "FILE")]

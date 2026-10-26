@@ -4,7 +4,6 @@ use std::fs::File;
 use std::io::BufReader;
 
 fn main() -> Result<()> {
-    // parse arguments and options with clap
     let args = tataki::args::Args::parse();
 
     let config: tataki::module::Config = match &args.conf {
@@ -25,9 +24,6 @@ fn main() -> Result<()> {
             })?
         }
     };
-
-    // exit the program with exit code 0
-    // exit(0);
 
     if args.dry_run {
         tataki::module::dry_run(config)?;

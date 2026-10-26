@@ -274,13 +274,11 @@ pub fn run(config: Config, args: Args) -> Result<()> {
 
     let cwl_module_exists = cwl_module_exists(&config)?;
 
-    // validate the user-provided options and input arguments to ensure they are suitable for execution.
     check_run_condition_cwl_module(&args.input, cwl_module_exists, &invoke_options)?;
 
     let temp_dir = crate::fetch::create_temporary_dir(&args.cache_dir)?;
     info!("Created temporary directory: {}", temp_dir.path().display());
 
-    // create an empty vector to store the results of each module invocation.
     let mut module_results: Vec<ModuleResult> = Vec::new();
 
     // insert "empty" module at the beginning of the module order, so that the empty module is always invoked first.
@@ -350,8 +348,6 @@ pub fn run(config: Config, args: Args) -> Result<()> {
         module_results.push(module_result);
     }
 
-    // if args.cache_dir is Some, keep the temporary directory.
-    // Otherwise, delete the temporary directory.
     if args.cache_dir.is_some() {
         info!("Keeping temporary directory: {}", temp_dir.keep().display());
     } else {
@@ -368,7 +364,6 @@ pub fn run(config: Config, args: Args) -> Result<()> {
         args.get_ontology(),
     )?;
 
-    // if args.output is Some, write the result to the specified file. Otherwise, write the result to stdout.
     if let Some(output_path) = args.output {
         info!("Writing the result to {}", output_path.display());
         std::fs::write(output_path, result_str)?;
@@ -380,7 +375,6 @@ pub fn run(config: Config, args: Args) -> Result<()> {
 }
 
 fn run_modules(
-    // target_file_path: PathBuf,
     target_source: Source,
     config: &Config,
     temp_dir: &TempDir,
@@ -455,13 +449,10 @@ fn run_modules(
         })
         .unwrap_or_else(|| {ModuleResult::with_result(None, None)});
 
-    // std::thread::sleep(std::time::Duration::from_secs(50));
-
     Ok(module_result)
 }
 
 pub fn dry_run(config: Config) -> Result<()> {
-    // output the configuration file in yaml format
     let yaml = serde_yaml::to_string(&config)?;
     println!("{}", yaml);
 
@@ -488,7 +479,6 @@ fn check_run_condition_cwl_module(
     cwl_module_exists: bool,
     invoke_options: &InvokeOptions,
 ) -> Result<()> {
-    // whether stdin is included in the input
     let stdin_exists = inputs.iter().any(|input| input == "-");
 
     /*
@@ -509,7 +499,6 @@ fn check_run_condition_cwl_module(
             );
         }
 
-        // check for existence of docker binary if a CWL module is specified
         let docker_path = ensure_docker_presence()?;
         debug!(
             "The path of the docker command in your environment: {:?}.",

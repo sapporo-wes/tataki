@@ -25,7 +25,6 @@ pub fn invoke(
 ) -> Result<ModuleResult> {
     info!("Invoking ext_tools {}", cwl_file_path.display());
 
-    // make sure that the both paths are canonicalized.
     let target_file_path = target_file_path.canonicalize().with_context(|| {
         format!(
             "Something went wrong. Target file '{}' does not exist. Please try again.",
@@ -36,12 +35,10 @@ pub fn invoke(
         .canonicalize()
         .with_context(|| format!("The specified path of CWL document '{}' does not exist. Please check the path for typos and try again.", cwl_file_path.display()))?;
 
-    // get the EDAM_ID and LABEL from the comment lines in the CWL file.
     let cwl_fields = get_fields_from_cwl_file(&cwl_file_path)?;
     let cwl_edam_info = extract_edam_info_from_fields(&cwl_fields)?;
     validate_id_and_label(&cwl_edam_info, &cwl_file_path)?;
 
-    // create a docker commandline from the CWL file using cwl-inspector.
     let inspector_process = std::process::Command::new("docker")
         .args([
             "run",
@@ -110,7 +107,6 @@ pub fn invoke(
     cwl_docker_args_before_v.push("-v".to_string());
     cwl_docker_args_before_v.push(input_mount_str);
 
-    // run the docker command created by cwl-inspector.
     debug!(
         "Running the docker command: '{} {} {}'",
         cwl_docker_command_name,
@@ -141,7 +137,6 @@ pub fn invoke(
     Ok(module_result)
 }
 
-// check whether `which docker` succeeds or not to see the docker binary is in the PATH.
 pub fn ensure_docker_presence() -> Result<PathBuf> {
     let process = std::process::Command::new("which")
         .arg("docker")
@@ -157,10 +152,6 @@ pub fn ensure_docker_presence() -> Result<PathBuf> {
     }
 }
 
-// create a dummy Docker executable
-// - create a empty file in the temporary directory.
-// - grant execution permission to the file.
-// - return the file as NamedTempFile.
 pub fn create_dummy_docker_executable(temp_dir: &TempDir) -> Result<NamedTempFile> {
     let read_execution_permission = std::fs::Permissions::from_mode(0o500);
     let dummy_docker_file = Builder::new()
@@ -327,8 +318,6 @@ pub fn make_cwl_input_file(target_file_path: PathBuf, temp_dir: &TempDir) -> Res
     let input_file_wrapper = InputFileWrapper { input_file };
     let input_file_yaml_str = serde_yaml::to_string(&input_file_wrapper)?;
 
-    // write the content into a temporary file
-    // let input_file_path = temp_dir.path().join("input_file.yaml");
     let input_file_struct = Builder::new()
         .prefix("cwl_input_file_")
         .suffix(".yaml")
@@ -336,9 +325,5 @@ pub fn make_cwl_input_file(target_file_path: PathBuf, temp_dir: &TempDir) -> Res
 
     let mut file = std::fs::File::create(&input_file_struct)?;
     file.write_all(input_file_yaml_str.as_bytes())?;
-
-    // let input_file_path = PathBuf::from("input_file.yaml").canonicalize()?;
-
-    // Ok(input_file_path.path().to_path_buf())
     Ok(input_file_struct)
 }
