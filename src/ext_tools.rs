@@ -75,22 +75,10 @@ pub fn invoke(
     let tmp_cwl_docker_command_split = shlex::split(&tmp_cwl_docker_command)
         .ok_or_else(|| anyhow!("Failed to create a docker command from the CWL file."))?;
 
-    // remove the "-v" options and split the docker command on the "-v" option.
     let mut parts_iter = tmp_cwl_docker_command_split.into_iter();
     let cwl_docker_command_name = parts_iter.next().unwrap();
-    let mut cwl_docker_args_before_v: Vec<String> = Vec::new();
-    let mut cwl_docker_args_after_v: Vec<String> = Vec::new();
-    let mut encountered_v = false;
-    while let Some(part) = parts_iter.next() {
-        if part == "-v" {
-            encountered_v = true;
-            parts_iter.next();
-        } else if encountered_v {
-            cwl_docker_args_after_v.push(part);
-        } else {
-            cwl_docker_args_before_v.push(part);
-        }
-    }
+    let (mut cwl_docker_args_before_v, cwl_docker_args_after_v) =
+        split_at_volume_options(parts_iter.collect());
 
     // add mount option for the input file to the docker command.
     let target_file_name = target_file_path.file_name().ok_or_else(|| {
@@ -135,6 +123,24 @@ pub fn invoke(
     };
 
     Ok(module_result)
+}
+
+fn split_at_volume_options(args: Vec<String>) -> (Vec<String>, Vec<String>) {
+    let mut before = Vec::new();
+    let mut after = Vec::new();
+    let mut seen_volume_option = false;
+    let mut args = args.into_iter();
+    while let Some(arg) = args.next() {
+        if arg == "-v" {
+            seen_volume_option = true;
+            let _volume_spec = args.next();
+        } else if seen_volume_option {
+            after.push(arg);
+        } else {
+            before.push(arg);
+        }
+    }
+    (before, after)
 }
 
 pub fn ensure_docker_presence() -> Result<PathBuf> {
@@ -326,4 +332,35 @@ pub fn make_cwl_input_file(target_file_path: PathBuf, temp_dir: &TempDir) -> Res
     let mut file = std::fs::File::create(&input_file_struct)?;
     file.write_all(input_file_yaml_str.as_bytes())?;
     Ok(input_file_struct)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn strings(args: &[&str]) -> Vec<String> {
+        args.iter().map(|arg| arg.to_string()).collect()
+    }
+
+    #[test]
+    fn splits_docker_args_at_the_first_volume_option_and_drops_every_volume_option() {
+        let args = strings(&[
+            "--rm", "-v", "/a:/a", "--env", "X=1", "-v", "/b:/b", "image",
+        ]);
+
+        let (before, after) = split_at_volume_options(args);
+
+        assert_eq!(before, strings(&["--rm"]));
+        assert_eq!(after, strings(&["--env", "X=1", "image"]));
+    }
+
+    #[test]
+    fn keeps_every_docker_arg_before_the_split_when_no_volume_option_is_given() {
+        let args = strings(&["--rm", "image"]);
+
+        let (before, after) = split_at_volume_options(args);
+
+        assert_eq!(before, strings(&["--rm", "image"]));
+        assert!(after.is_empty());
+    }
 }
