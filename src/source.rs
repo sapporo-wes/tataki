@@ -223,7 +223,9 @@ fn decompressing_reader<'a, R: Read + 'a>(
     match format {
         CompressedFormat::GZ => Box::new(GzDecoder::new(reader)),
         CompressedFormat::BZ2 => Box::new(BzDecoder::new(reader)),
-        // BGZF stays compressed because the parsers read it in place.
+        // BGZF stays compressed because the parsers read it in place. FIXME: that holds for
+        // file input only; BGZF from STDIN is detected as nothing (integration test 23), and
+        // the cause is not yet known.
         CompressedFormat::Bgzf | CompressedFormat::None => Box::new(reader),
     }
 }
