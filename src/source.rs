@@ -82,81 +82,24 @@ impl Source {
     ) -> Result<(Option<Self>, CompressedFormat)> {
         let mut file = File::open(input_path)?;
 
-        // read first 100 bytes from reader in order to infer compression format
         let mut buffer = [0; 100];
         let bytes_read = file.read(&mut buffer)?;
-
-        // rewind the reader to the beginning
         file.rewind()?;
 
-        // TODO check
-        // if not inferrable, then None.
-        let compressed_format: CompressedFormat = infer::get(&buffer[..bytes_read]).map_or_else(|| {
-            // type was not inferred, return None
-            debug!("Compressed format of the input is not inferrable, or the input is not compressed. Parsing the input as is.");
-            CompressedFormat::None
-        },
-        |inferred_type| {
-            match inferred_type.extension() {
-            "gz" => {
-                // check if the gz file is in BGZF format
-                if is_gzfile_in_bgzf(&buffer) {
-                    debug!("Provided input is in BGZF format");
-                    CompressedFormat::Bgzf
-                } else {
-                    debug!("Provided input is in GZ format");
-                    CompressedFormat::GZ
-                }
-            }
-            "bz2" => {
-                debug!("Provided input is in BZ2 format");
-                CompressedFormat::BZ2
-            }
-            _ => {
-                warn!("Provided input is in compressed format not supported by this tool. Parsing the input as is.");
-                CompressedFormat::None
-            }
-        }}
-    );
+        let compressed_format = infer_compressed_format(&buffer[..bytes_read]);
 
-        // if input is plain text or in BGZF, we are not going to decompress it
-        let mut inferred_reader: Box<dyn Read> = match compressed_format {
-            CompressedFormat::Bgzf => {
-                // if BGZF, save the reader as is
-                return Ok((None, CompressedFormat::Bgzf));
-            }
-            CompressedFormat::GZ => {
-                // if GZ, save the GzDecoder reader
-                let decoder = GzDecoder::new(file);
-                Box::new(decoder)
-            }
-            CompressedFormat::BZ2 => {
-                // if BZ2, save the BzDecoder reader
-                let decoder = BzDecoder::new(file);
-                Box::new(decoder)
-            }
-            CompressedFormat::None => {
-                // if None, save the reader as is
-                return Ok((None, CompressedFormat::None));
-            }
-        };
-
-        // here the input is compressed and not BGZF
-        if options.no_decompress {
-            Ok((None, compressed_format))
-        } else {
-            if cwl_modules_exists && !options.tidy {
-                bail!("The `--tidy` options is required when using CWL modules with compressed input files. If you want to treat the input file as is and not decompress it, please use the `--no-decompress` option.");
-            }
-            let decompressed_tempfile = Self::read_numrecords_save_into_tempfile(
-                &mut inferred_reader,
-                options,
-                temp_dir,
-                false,
-            )?;
-
-            Ok((Some(decompressed_tempfile), compressed_format))
+        if !compressed_format.needs_decompression() || options.no_decompress {
+            return Ok((None, compressed_format));
         }
+
+        if cwl_modules_exists && !options.tidy {
+            bail!("The `--tidy` options is required when using CWL modules with compressed input files. If you want to treat the input file as is and not decompress it, please use the `--no-decompress` option.");
+        }
+        let mut reader = decompressing_reader(&compressed_format, file);
+        let decompressed_tempfile =
+            Self::read_numrecords_save_into_tempfile(&mut reader, options, temp_dir, false)?;
+
+        Ok((Some(decompressed_tempfile), compressed_format))
     }
 
     // if the input from stdin is compressed and no_decompress is false, decompress the input, save it into tempfile and return Source::FilePath(tempfile path)
@@ -171,78 +114,21 @@ impl Source {
 
         let mut onetime_reader = OnetimeRewindableReader::new(handle);
 
-        // read first 100 bytes from reader in order to infer compression format
         let mut buffer = [0; 100];
         let bytes_read = onetime_reader.read(&mut buffer)?;
-
-        // rewind the reader to the beginning
         onetime_reader.rewind()?;
 
-        let mut is_bgzf = false;
+        let compressed_format = infer_compressed_format(&buffer[..bytes_read]);
 
-        // if not inferrable, then None.
-        // TODO refactor into a function
-        let compressed_format: CompressedFormat = infer::get(&buffer[..bytes_read]).map_or_else(||
-            {
-            // type was not inferred, return None
-            debug!("Compressed format of the input is not inferrable, or the input is not compressed. Parsing the input as is.");
-            CompressedFormat::None
-        }, |inferred_type| {
-            match inferred_type.extension() {
-                "gz" => {
-                    // check if the gz file is in BGZF format
-                    if is_gzfile_in_bgzf(&buffer) {
-                        is_bgzf = true;
-                        debug!("Provided input is in BGZF format");
-                        CompressedFormat::Bgzf
-                    } else {
-                        debug!("Provided input is in GZ format");
-                        CompressedFormat::GZ
-                    }
-                }
-                "bz2" => {
-                    debug!("Provided input is in BZ2 format");
-                    CompressedFormat::BZ2
-                }
-                _ => {
-                    warn!("Provided input is in compressed format not supported by this tool. Parsing the input as is.");
-                    CompressedFormat::None
-                }
-            }
-        });
-
-        // use the reader as is if no_decompress is true
-        let mut inferred_reader: Box<dyn Read> = if options.no_decompress {
+        let is_binary = options.no_decompress || compressed_format == CompressedFormat::Bgzf;
+        let mut reader: Box<dyn Read> = if options.no_decompress {
             Box::new(onetime_reader)
         } else {
-            match compressed_format {
-                CompressedFormat::Bgzf => {
-                    // if BGZF, save the reader as is
-                    Box::new(onetime_reader)
-                }
-                CompressedFormat::GZ => {
-                    // if GZ, save the GzDecoder reader
-                    let decoder = GzDecoder::new(onetime_reader);
-                    Box::new(decoder)
-                }
-                CompressedFormat::BZ2 => {
-                    // if BZ2, save the BzDecoder reader
-                    let decoder = BzDecoder::new(onetime_reader);
-                    Box::new(decoder)
-                }
-                CompressedFormat::None => {
-                    // if None, save the reader as is
-                    Box::new(onetime_reader)
-                }
-            }
+            decompressing_reader(&compressed_format, onetime_reader)
         };
 
-        let tempfile_from_stdin = Self::read_numrecords_save_into_tempfile(
-            &mut inferred_reader,
-            options,
-            temp_dir,
-            is_bgzf || options.no_decompress,
-        )?;
+        let tempfile_from_stdin =
+            Self::read_numrecords_save_into_tempfile(&mut reader, options, temp_dir, is_binary)?;
 
         Ok((tempfile_from_stdin, compressed_format))
     }
@@ -302,12 +188,50 @@ impl Source {
     }
 }
 
-// check if the gz file is particulary in BGZF format
-const fn is_gzfile_in_bgzf(header_buffer: &[u8]) -> bool {
-    // check if the header is BGZF
+fn infer_compressed_format(header: &[u8]) -> CompressedFormat {
+    // TODO check
+    let Some(inferred_type) = infer::get(header) else {
+        debug!("Compressed format of the input is not inferrable, or the input is not compressed. Parsing the input as is.");
+        return CompressedFormat::None;
+    };
 
-    // check if the header is long enough
-    let header_buffer_length = header_buffer.len() >= 15;
+    match inferred_type.extension() {
+        "gz" => {
+            if is_gzfile_in_bgzf(header) {
+                debug!("Provided input is in BGZF format");
+                CompressedFormat::Bgzf
+            } else {
+                debug!("Provided input is in GZ format");
+                CompressedFormat::GZ
+            }
+        }
+        "bz2" => {
+            debug!("Provided input is in BZ2 format");
+            CompressedFormat::BZ2
+        }
+        _ => {
+            warn!("Provided input is in compressed format not supported by this tool. Parsing the input as is.");
+            CompressedFormat::None
+        }
+    }
+}
+
+fn decompressing_reader<'a, R: Read + 'a>(
+    format: &CompressedFormat,
+    reader: R,
+) -> Box<dyn Read + 'a> {
+    match format {
+        CompressedFormat::GZ => Box::new(GzDecoder::new(reader)),
+        CompressedFormat::BZ2 => Box::new(BzDecoder::new(reader)),
+        // BGZF stays compressed because the parsers read it in place.
+        CompressedFormat::Bgzf | CompressedFormat::None => Box::new(reader),
+    }
+}
+
+const fn is_gzfile_in_bgzf(header_buffer: &[u8]) -> bool {
+    if header_buffer.len() < 15 {
+        return false;
+    }
 
     // GZ Flag = 4, means that there is an extra field
     let flag = header_buffer[3] == 0x04;
@@ -321,13 +245,66 @@ const fn is_gzfile_in_bgzf(header_buffer: &[u8]) -> bool {
     // subfield length in the extra field is 2
     let slen = header_buffer[14] == 0x02;
 
-    header_buffer_length && flag && si1 && si2 && slen
+    flag && si1 && si2 && slen
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq, Eq)]
 pub enum CompressedFormat {
     Bgzf,
     GZ,
     BZ2,
     None,
+}
+
+impl CompressedFormat {
+    const fn needs_decompression(&self) -> bool {
+        matches!(self, Self::GZ | Self::BZ2)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn infers_no_compression_for_plain_text() {
+        let format = infer_compressed_format(b">seq1\nACGT\n");
+
+        assert_eq!(format, CompressedFormat::None);
+    }
+
+    #[test]
+    fn infers_gz_for_a_plain_gzip_stream() {
+        let format = infer_compressed_format(include_bytes!("../tests/inputs/toy.fa.gz"));
+
+        assert_eq!(format, CompressedFormat::GZ);
+    }
+
+    #[test]
+    fn infers_bgzf_for_a_gzip_stream_with_the_bc_subfield() {
+        let format = infer_compressed_format(include_bytes!("../tests/inputs/toy.vcf.gz"));
+
+        assert_eq!(format, CompressedFormat::Bgzf);
+    }
+
+    #[test]
+    fn infers_bz2_for_a_bzip2_stream() {
+        let format = infer_compressed_format(include_bytes!("../tests/inputs/toy.sam.bz2"));
+
+        assert_eq!(format, CompressedFormat::BZ2);
+    }
+
+    #[test]
+    fn infers_no_compression_for_a_recognized_format_tataki_does_not_decompress() {
+        let format = infer_compressed_format(include_bytes!("../tests/inputs/toy.png"));
+
+        assert_eq!(format, CompressedFormat::None);
+    }
+
+    #[test]
+    fn infers_gz_for_a_gzip_header_too_short_to_hold_the_bc_subfield() {
+        let format = infer_compressed_format(&[0x1f, 0x8b, 0x08, 0x04, 0x00]);
+
+        assert_eq!(format, CompressedFormat::GZ);
+    }
 }
