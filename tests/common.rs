@@ -23,6 +23,26 @@ pub fn tataki(targets: &[&str], options: &[&str]) -> Out {
     }
 }
 
+// The input path is relative to tests/, like the targets passed to `tataki`.
+pub fn tataki_with_stdin_from(input: &str, options: &[&str]) -> Out {
+    let stdin =
+        std::fs::read(Path::new("tests").join(input)).expect("Failed to read the stdin input");
+    let mut cmd = cargo::cargo_bin_cmd!();
+
+    cmd.current_dir("tests/");
+    let assert = cmd
+        .arg("-")
+        .args(options)
+        .write_stdin(stdin)
+        .assert()
+        .success();
+
+    Out {
+        stdout: String::from_utf8_lossy(&assert.get_output().stdout).to_string(),
+        stderr: String::from_utf8_lossy(&assert.get_output().stderr).to_string(),
+    }
+}
+
 pub fn calculate_checksum<P>(path: P) -> io::Result<String>
 where
     P: AsRef<Path>,

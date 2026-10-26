@@ -3,7 +3,7 @@ mod common;
 use std::fs;
 use std::path::Path;
 
-use common::{calculate_checksum, check_and_create_cache_dir, tataki};
+use common::{calculate_checksum, check_and_create_cache_dir, tataki, tataki_with_stdin_from};
 
 /*
 test cases:
@@ -43,6 +43,9 @@ new test cases involving new features:
 18. --help
 19. common file formats
 20. --help lists the output format shorthands
+21. read bz2 and BGZF files
+22. --no-decompress
+23. read STDIN
 */
 
 // Reads the header row as well as the records, because the ontology the run reports
@@ -506,5 +509,126 @@ fn help_lists_the_output_format_shorthands() {
             out.stdout.contains(flag),
             "{flag} is missing from the help."
         );
+    }
+}
+
+fn expected_rows(rows: &[[&str; 5]]) -> Vec<csv::StringRecord> {
+    rows.iter()
+        .map(|row| csv::StringRecord::from(row.to_vec()))
+        .collect()
+}
+
+#[test]
+// 21. read bz2 and BGZF files
+// A bz2 file is decompressed and only the inner format is reported, since bzip2 has no
+// term. A BGZF file is handed to the parsers as it is, so the inner format is reported
+// as the format of the file itself.
+fn decompresses_bz2_files_and_reads_bgzf_files_in_place() {
+    check_and_create_cache_dir().expect("Failed to create the cache directory");
+
+    let out = tataki(&["./inputs/toy.sam.bz2", "./inputs/toy.vcf.gz"], &[]);
+
+    let (_, records) = read_csv(&out.stdout);
+    assert_eq!(
+        records,
+        expected_rows(&[
+            [
+                "./inputs/toy.sam.bz2",
+                "",
+                "",
+                "http://edamontology.org/format_2573",
+                "SAM"
+            ],
+            [
+                "./inputs/toy.vcf.gz",
+                "http://edamontology.org/format_3016",
+                "VCF",
+                "",
+                ""
+            ],
+        ])
+    );
+}
+
+#[test]
+// 22. --no-decompress
+// Check that only the compression format is reported, for a file and for STDIN alike.
+fn reports_only_the_compression_format_without_decompressing() {
+    check_and_create_cache_dir().expect("Failed to create the cache directory");
+
+    let from_file = tataki(&["./inputs/toy.fa.gz"], &["--no-decompress"]);
+    let from_stdin = tataki_with_stdin_from("./inputs/toy.fa.gz", &["--no-decompress"]);
+
+    let (_, file_records) = read_csv(&from_file.stdout);
+    let (_, stdin_records) = read_csv(&from_stdin.stdout);
+    assert_eq!(
+        file_records,
+        expected_rows(&[[
+            "./inputs/toy.fa.gz",
+            "http://edamontology.org/format_3989",
+            "GZIP format",
+            "",
+            "",
+        ]])
+    );
+    assert_eq!(
+        stdin_records,
+        expected_rows(&[[
+            "STDIN",
+            "http://edamontology.org/format_3989",
+            "GZIP format",
+            "",
+            "",
+        ]])
+    );
+}
+
+#[test]
+// 23. read STDIN
+// Pins how each kind of input read from STDIN is reported today. The BGZF case reports
+// nothing at all, unlike the same file given by path; that is recorded as it stands
+// rather than as intended behavior.
+fn reports_plain_and_compressed_inputs_from_stdin() {
+    check_and_create_cache_dir().expect("Failed to create the cache directory");
+
+    let cases = [
+        (
+            "./inputs/toy.fa",
+            [
+                "STDIN",
+                "http://edamontology.org/format_1929",
+                "FASTA",
+                "",
+                "",
+            ],
+        ),
+        (
+            "./inputs/toy.fa.gz",
+            [
+                "STDIN",
+                "http://edamontology.org/format_3989",
+                "GZIP format",
+                "http://edamontology.org/format_1929",
+                "FASTA",
+            ],
+        ),
+        (
+            "./inputs/toy.sam.bz2",
+            [
+                "STDIN",
+                "",
+                "",
+                "http://edamontology.org/format_2573",
+                "SAM",
+            ],
+        ),
+        ("./inputs/toy.vcf.gz", ["STDIN", "", "", "", ""]),
+    ];
+
+    for (input, expected) in cases {
+        let out = tataki_with_stdin_from(input, &[]);
+
+        let (_, records) = read_csv(&out.stdout);
+        assert_eq!(records, expected_rows(&[expected]), "input: {input}");
     }
 }
