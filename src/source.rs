@@ -189,7 +189,6 @@ impl Source {
 }
 
 fn infer_compressed_format(header: &[u8]) -> CompressedFormat {
-    // TODO check
     let Some(inferred_type) = infer::get(header) else {
         debug!("Compressed format of the input is not inferrable, or the input is not compressed. Parsing the input as is.");
         return CompressedFormat::None;
