@@ -194,8 +194,9 @@ fn infer_compressed_format(header: &[u8]) -> CompressedFormat {
         return CompressedFormat::None;
     };
 
-    match inferred_type.extension() {
-        "gz" => {
+    let extension = inferred_type.extension();
+    match classify_inferred_extension(extension) {
+        InferredKind::Gzip => {
             if is_gzfile_in_bgzf(header) {
                 debug!("Provided input is in BGZF format");
                 CompressedFormat::Bgzf
@@ -204,14 +205,41 @@ fn infer_compressed_format(header: &[u8]) -> CompressedFormat {
                 CompressedFormat::GZ
             }
         }
-        "bz2" => {
+        InferredKind::Bzip2 => {
             debug!("Provided input is in BZ2 format");
             CompressedFormat::BZ2
         }
-        _ => {
-            warn!("Provided input is in compressed format not supported by this tool. Parsing the input as is.");
+        InferredKind::UnsupportedCompression => {
+            warn!("Provided input is compressed in {extension}, which this tool does not decompress. Parsing the input as is.");
             CompressedFormat::None
         }
+        InferredKind::NotCompressed => {
+            debug!("Provided input is inferred as {extension}, which is not a compression format. Parsing the input as is.");
+            CompressedFormat::None
+        }
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum InferredKind {
+    Gzip,
+    Bzip2,
+    UnsupportedCompression,
+    NotCompressed,
+}
+
+// The list holds the formats someone would plausibly use to compress a single input file.
+// infer's Archive group cannot stand in for it: it also holds pdf, rtf, sqlite and DICOM,
+// which tataki reads or passes through as they are, and package or bundle formats such as
+// tar, cpio, ar, cab, deb and rpm, which are not how an input file arrives compressed.
+fn classify_inferred_extension(extension: &str) -> InferredKind {
+    match extension {
+        "gz" => InferredKind::Gzip,
+        "bz2" => InferredKind::Bzip2,
+        "xz" | "zst" | "lz4" | "lz" | "bz3" | "zip" | "7z" | "rar" | "Z" => {
+            InferredKind::UnsupportedCompression
+        }
+        _ => InferredKind::NotCompressed,
     }
 }
 
@@ -300,6 +328,65 @@ mod tests {
         let format = infer_compressed_format(include_bytes!("../tests/inputs/toy.png"));
 
         assert_eq!(format, CompressedFormat::None);
+    }
+
+    #[test]
+    fn classifies_gz_and_bz2_as_the_formats_tataki_decompresses() {
+        assert_eq!(classify_inferred_extension("gz"), InferredKind::Gzip);
+        assert_eq!(classify_inferred_extension("bz2"), InferredKind::Bzip2);
+    }
+
+    #[test]
+    fn classifies_compression_formats_tataki_does_not_decompress_as_unsupported() {
+        for extension in ["xz", "zst", "lz4", "lz", "bz3", "zip", "7z", "rar", "Z"] {
+            assert_eq!(
+                classify_inferred_extension(extension),
+                InferredKind::UnsupportedCompression,
+                "extension: {extension}"
+            );
+        }
+    }
+
+    #[test]
+    fn classifies_formats_that_are_not_compression_as_not_compressed() {
+        // pdf and sqlite are in infer's Archive group, and tar only bundles files.
+        for extension in ["png", "pdf", "xml", "html", "sqlite", "tar"] {
+            assert_eq!(
+                classify_inferred_extension(extension),
+                InferredKind::NotCompressed,
+                "extension: {extension}"
+            );
+        }
+    }
+
+    #[test]
+    fn classifies_what_infer_reports_for_each_unsupported_compression_as_unsupported() {
+        let headers: [(&[u8], &str); 9] = [
+            (&[0xfd, 0x37, 0x7a, 0x58, 0x5a, 0x00], "xz"),
+            (&[0x28, 0xb5, 0x2f, 0xfd], "zst"),
+            (&[0x04, 0x22, 0x4d, 0x18], "lz4"),
+            (&[0x4c, 0x5a, 0x49, 0x50], "lz"),
+            (b"BZ3v1", "bz3"),
+            (&[0x50, 0x4b, 0x03, 0x04], "zip"),
+            (&[0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c], "7z"),
+            (&[0x52, 0x61, 0x72, 0x21, 0x1a, 0x07, 0x00], "rar"),
+            (&[0x1f, 0x9d], "Z"),
+        ];
+
+        for (header, expected_extension) in headers {
+            let extension = infer::get(header)
+                .unwrap_or_else(|| {
+                    panic!("infer did not recognize the {expected_extension} header")
+                })
+                .extension();
+
+            assert_eq!(extension, expected_extension);
+            assert_eq!(
+                classify_inferred_extension(extension),
+                InferredKind::UnsupportedCompression,
+                "extension: {extension}"
+            );
+        }
     }
 
     #[test]
