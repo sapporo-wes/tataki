@@ -43,6 +43,5 @@ openssl = { version = "0.10.82", features = ["vendored"] }
 
 [dev-dependencies]
 assert_cmd = "2.2.2"
-digest = "0.10.7"
 predicates = "3.1.4"
-sha2 = "0.10.9"
+sha2 = "0.11.3"

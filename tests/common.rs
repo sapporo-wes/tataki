@@ -1,4 +1,3 @@
-// use sha2::Sha256;
 use sha2::{Digest, Sha256};
 use std::fs::File;
 use std::io::{self, Read};
@@ -56,7 +55,9 @@ where
     hasher.update(&buffer);
     let result = hasher.finalize();
 
-    Ok(format!("{:x}", result))
+    // sha2's output type (hybrid-array) does not implement LowerHex, and one test helper
+    // does not justify a hex crate.
+    Ok(result.iter().map(|byte| format!("{byte:02x}")).collect())
 }
 
 // check for the existence of a cache_dir directory and create it if it does not exist
