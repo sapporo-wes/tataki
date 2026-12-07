@@ -1,12 +1,9 @@
 use std::collections::HashMap;
 
-use lazy_static::lazy_static;
 use serde::Deserialize;
+use std::sync::LazyLock;
 
-lazy_static! {
-    #[derive(Debug)]
-    pub static ref BFFO_MAP: BffoMap = BffoMap::new();
-}
+pub static BFFO_MAP: LazyLock<BffoMap> = LazyLock::new(BffoMap::new);
 
 const EDAM_ID_PREFIX: &str = "http://edamontology.org/";
 

@@ -1,12 +1,9 @@
 use anyhow::Result;
 use bimap::BiMap;
-use lazy_static::lazy_static;
 use serde::Deserialize;
+use std::sync::LazyLock;
 
-lazy_static! {
-    #[derive(Debug)]
-    pub static ref EDAM_MAP: EdamMap = EdamMap::new();
-}
+pub static EDAM_MAP: LazyLock<EdamMap> = LazyLock::new(EdamMap::new);
 
 #[derive(Debug)]
 // A struct to validate user specified EDAM information.
