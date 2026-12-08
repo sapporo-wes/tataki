@@ -2,11 +2,9 @@
 FROM rust:bookworm AS builder
 
 # liblzma-dev is required by lzma-sys (xz2 crate).
-# perl is required by the vendored OpenSSL build.
 # Other build essentials (gcc, make, pkg-config) are already in rust:bookworm.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-        perl \
         liblzma-dev \
     && rm -rf /var/lib/apt/lists/*
 
