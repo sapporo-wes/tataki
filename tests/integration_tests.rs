@@ -3,7 +3,10 @@ mod common;
 use std::fs;
 use std::path::Path;
 
-use common::{calculate_checksum, check_and_create_cache_dir, tataki, tataki_with_stdin_from};
+use common::{
+    calculate_checksum, check_and_create_cache_dir, serve_over_http, tataki, tataki_with_env,
+    tataki_with_stdin_from,
+};
 
 /*
 test cases:
@@ -47,6 +50,7 @@ new test cases involving new features:
 22. --no-decompress
 23. read STDIN
 24. --num-records <LINES> for csv/tsv
+25. read a plain HTTP URL without CA certificates
 */
 
 // Reads the header row as well as the records, because the ontology the run reports
@@ -672,5 +676,31 @@ fn reads_exactly_num_records_lines_of_csv_and_tsv() {
     assert_eq!(
         both_lines_records,
         expected_rows(&[[inputs[0], "", "", "", ""], [inputs[1], "", "", "", ""]])
+    );
+}
+
+#[test]
+// 25. read a plain HTTP URL without CA certificates
+// A host without CA certificates, such as a minimal container, must still read http://
+// URLs; only https:// needs them.
+fn reads_a_plain_http_url_on_a_host_without_ca_certificates() {
+    check_and_create_cache_dir().expect("Failed to create the cache directory");
+    let body = fs::read("tests/inputs/toy.fa").expect("Failed to read toy.fa");
+    let url = format!("{}/toy.fa", serve_over_http(body));
+
+    let out = tataki_with_env(
+        &[&url],
+        &[],
+        &[
+            ("SSL_CERT_FILE", "/nonexistent/ca-certificates.crt"),
+            ("SSL_CERT_DIR", "/nonexistent/certs"),
+            ("NO_PROXY", "127.0.0.1"),
+        ],
+    );
+
+    let (_, records) = read_csv(&out.stdout);
+    assert_eq!(
+        records,
+        expected_rows(&[[&url, "http://edamontology.org/format_1929", "FASTA", "", ""]])
     );
 }
