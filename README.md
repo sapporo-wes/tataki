@@ -114,7 +114,7 @@ Options:
       --dry-run                    Output the configuration file in yaml format and exit the program. If `--conf` option is not provided, the default configuration file will be shown
   -b, --bffo                       Output BFFO terms instead of EDAM terms
   -v, --verbose                    Show verbose log messages
-  -q, --quiet                      Suppress all log messages
+  -q, --quiet                      Suppress all log messages except errors
   -h, --help                       Print help
   -V, --version                    Print version
 

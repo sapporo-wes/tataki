@@ -86,7 +86,7 @@ pub struct Args {
     #[clap(short, long)]
     pub verbose: bool,
 
-    /// Suppress all log messages
+    /// Suppress all log messages except errors
     #[clap(short, long)]
     pub quiet: bool,
 }
