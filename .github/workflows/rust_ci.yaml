@@ -20,6 +20,7 @@ on:
 jobs:
   build_cache:
     name: Cache Rust ${{ matrix.os }}
+    timeout-minutes: 15
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: true
@@ -41,6 +42,7 @@ jobs:
 
   fmt_clippy:
     name: format and clippy
+    timeout-minutes: 15
     runs-on: ubuntu-latest
     needs: build_cache
     steps:
@@ -61,6 +63,7 @@ jobs:
 
   test:
     name: cargo test
+    timeout-minutes: 15
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: true
