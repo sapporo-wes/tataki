@@ -124,7 +124,7 @@ Output Format:
       --json          Same as `-f json`
       --tsv           Same as `-f tsv`
 
-Version: v0.7.1-alpha1
+Version: v0.7.1
 ```
 <!-- END help -->
 
